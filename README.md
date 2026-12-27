@@ -1,68 +1,54 @@
 # AREWA AI
 
-AREWA AI is an experimental, from-scratch text-conditioned video diffusion research prototype. It is a learning foundation, not a finished commercial video generator.
+AREWA AI is an experimental, from-scratch text-conditioned video diffusion research prototype.
 
 ## Current capabilities
-- A small 3D-convolutional denoiser initialized from random weights.
-- Explicit temporal self-attention across video frames.
-- UTF-8 byte-based prompt conditioning (a simple baseline, not a full language tokenizer).
-- DDPM noise scheduling, training loss, and reverse sampling.
-- Video-to-frame dataset preparation and a frame-folder loader.
-- Training loop, validation loss evaluation, and GIF export from a trained checkpoint.
+- Randomly initialized 3D-convolutional video denoiser.
+- Temporal self-attention across video frames.
+- Trainable byte-level Transformer text encoder, initialized randomly.
+- DDPM noise schedule, training loss, reverse sampling and GIF export.
+- Video-to-frame dataset preparation, frame-folder loading, training and evaluation scripts.
+
+## From-scratch guarantee
+No pretrained model, pretrained tokenizer, pretrained embedding, or pretrained weights are downloaded or loaded. UTF-8 bytes are mapped deterministically to token IDs; the Transformer that learns their representations is initialized randomly and trained jointly with the video denoiser.
 
 ## Important limitations
-- No pretrained model or pretrained weights are loaded.
-- A newly initialized model produces noise-like output until trained on a suitable dataset.
-- Temporal attention improves the architecture's ability to relate frames; it does not guarantee coherent motion.
-- This tiny model is not expected to produce high-quality or semantically reliable videos.
-- Training a capable video model requires a large, properly licensed dataset and substantial GPU compute. An Android phone alone is not suitable for that scale of training.
+This is a small research prototype, not a finished video generator. An untrained model produces noise-like output. A capable text-to-video model requires a large licensed video-caption dataset, substantial GPU compute, long training runs, and careful evaluation. Android-only CPU testing can validate code on tiny examples but cannot realistically train a high-quality video model.
 
 ## Install
-
-\`\`\`bash
+```bash
 pip install -r requirements.txt
-\`\`\`
+```
 
-## Prepare data
-
-\`\`\`bash
+## Prepare training data
+```bash
 python -m tools.prepare_videos --input raw_videos --output data/train --frames 8 --size 64
-\`\`\`
-
-Use separate source videos for validation and place their extracted clips in \`data/val\`. See [docs/DATA_AND_TRAINING.md](docs/DATA_AND_TRAINING.md).
+```
+Use distinct source videos for validation and place their extracted frame folders under `data/val`.
 
 ## Train from random initialization
-
-\`\`\`bash
+```bash
 python -m training.train --data data/train
-\`\`\`
-
-Checkpoints are written to \`runs/arewa_ai/\`. No pretrained checkpoint is downloaded or loaded.
+```
 
 ## Evaluate
-
-\`\`\`bash
+```bash
 python -m training.evaluate --data data/val --checkpoint runs/arewa_ai/latest.pt
-\`\`\`
+```
 
 ## Generate a GIF
-
-After training has produced \`runs/arewa_ai/latest.pt\`:
-
-\`\`\`bash
+```bash
 python -m inference.generate --prompt "a person walking in a green field"
-\`\`\`
-
-The GIF is saved to \`generated/arewa_ai.gif\`. An untrained checkpoint will not produce meaningful video.
+```
+Generation requires a trained checkpoint. An untrained checkpoint will not produce meaningful video.
 
 ## Tests
-
-\`\`\`bash
+```bash
 python -m pytest
-\`\`\`
+```
 
-## Next engineering milestones
-1. Run automated tests on CPU and a small synthetic dataset.
-2. Improve caption representation beyond byte-average embeddings.
-3. Add robust train/validation manifests and video-quality metrics.
-4. Benchmark memory and throughput on suitable compute before scaling up.
+## Next milestones
+1. Validate the complete pipeline on synthetic clips and CPU.
+2. Add caption/video manifests and robust data splitting.
+3. Add text-video alignment and temporal quality metrics.
+4. Profile memory and throughput before scaling up.
