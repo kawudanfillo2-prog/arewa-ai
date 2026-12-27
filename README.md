@@ -88,3 +88,12 @@ Each optimizer step appends `epoch`, `step`, `loss`, and `learning_rate` to `run
 ## Three-stage pro training curriculum
 
 See [docs/PRO_TRAINING_CURRICULUM.md](docs/PRO_TRAINING_CURRICULUM.md) for the foundation, temporal-learning, and language-conditioning stages, validation gates, and reproducible pilot commands. These stages are a plan; do not treat them as completed until real-data training and validation have run.
+
+
+## AREWA AI Studio UI and branding
+
+- [Responsive Studio UI prototype](web/studio.html) — Dashboard, Text-to-Video, Image-to-Video, Video Editor, Projects, and Settings.
+- [Brand mark](assets/brand/arewa-mark.svg) and [favicon](assets/brand/favicon.svg).
+- [Brand and UI guide](docs/BRAND_AND_UI_GUIDE.md).
+
+The UI is a frontend prototype only. It does not generate videos or connect to a trained checkpoint yet; see the guide for the integration roadmap.
