@@ -13,6 +13,7 @@
   "text_heads": 4,
   "max_text_length": 128,
   "num_workers": 0,
+  "gradient_accumulation_steps": 1,
   "save_every": 100,
   "output_dir": "runs/arewa_ai"
 }
