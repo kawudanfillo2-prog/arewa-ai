@@ -80,3 +80,7 @@ Generation requires a trained checkpoint. An untrained checkpoint will not creat
 ```bash
 python -m pytest -q
 ```
+
+## Training metrics
+
+Each optimizer step appends `epoch`, `step`, `loss`, and `learning_rate` to `runs/arewa_ai/metrics.csv`. The CSV is append-only, so it remains available when training resumes from a checkpoint. You can open it in a spreadsheet app on Android to inspect the loss curve. The metrics file is generated locally and is not committed to Git.
