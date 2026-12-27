@@ -1,0 +1,57 @@
+"""Evaluate a trained AREWA AI checkpoint on a separate frame-folder dataset.
+
+Expected layout: data/val/<clip-name>/<frame files>.
+The clip folder name is used as its text prompt, matching training.dataset.
+"""
+import argparse
+import json
+from pathlib import Path
+
+import torch
+from torch.utils.data import DataLoader
+
+from arewa_core.diffusion import DiffusionSchedule, diffusion_loss
+from arewa_core.model import ArewaVideoDenoiser, encode_prompt
+from training.dataset import FrameFolderDataset
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--config", default="configs/base.json")
+    parser.add_argument("--data", default="data/val")
+    parser.add_argument("--checkpoint", default="runs/arewa_ai/latest.pt")
+    parser.add_argument("--batch-size", type=int, default=1)
+    args = parser.parse_args()
+
+    config = json.loads(Path(args.config).read_text(encoding="utf-8"))
+    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    checkpoint_path = Path(args.checkpoint)
+    if not checkpoint_path.is_file():
+        raise FileNotFoundError(f"Checkpoint not found: {checkpoint_path}")
+
+    dataset = FrameFolderDataset(args.data, config["num_frames"], config["image_size"])
+    loader = DataLoader(dataset, batch_size=args.batch_size, shuffle=False, num_workers=0)
+    model = ArewaVideoDenoiser(
+        config["base_channels"], config["text_vocab_size"], config["text_embed_dim"]
+    ).to(device)
+    checkpoint = torch.load(checkpoint_path, map_location=device, weights_only=False)
+    model.load_state_dict(checkpoint["model"])
+    model.eval()
+    schedule = DiffusionSchedule(config["num_diffusion_steps"], device=device)
+
+    losses = []
+    with torch.no_grad():
+        for videos, prompts in loader:
+            videos = videos.to(device)
+            tokens = encode_prompt(
+                prompts, config["max_text_length"], config["text_vocab_size"], device=device
+            )
+            losses.append(diffusion_loss(model, videos, tokens, schedule).item())
+
+    mean_loss = sum(losses) / max(1, len(losses))
+    print(f"AREWA AI validation: clips={len(dataset)} mean_noise_mse={mean_loss:.6f}")
+    print("Compare this metric across checkpoints; lower is not by itself proof of good videos.")
+
+
+if __name__ == "__main__":
+    main()
