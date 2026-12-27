@@ -3,7 +3,7 @@ import torch
 from torch import nn
 
 
-def encode_prompt(texts, max_length=64, vocab_size=256, device=None):
+def encode_prompt(texts, max_length=64, vocab_size=257, device=None):
     """Encode UTF-8 bytes as IDs; 0 is padding and bytes map to IDs 1..256.
 
     vocab_size must therefore be at least 257. This deterministic tokenizer has
