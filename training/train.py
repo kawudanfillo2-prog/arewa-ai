@@ -53,7 +53,9 @@ def main():
             tokens = encode_prompt(prompts, config["max_text_length"],
                                    config["text_vocab_size"], device=device)
             loss = diffusion_loss(model, videos, tokens, schedule)
-            (loss / accumulation).backward()
+            group_start = (batch_index // accumulation) * accumulation
+            group_size = min(accumulation, len(loader) - group_start)
+            (loss / group_size).backward()
             should_step = ((batch_index + 1) % accumulation == 0 or
                            batch_index + 1 == len(loader))
             if should_step:
