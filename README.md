@@ -27,6 +27,22 @@ python -m tools.prepare_videos --input raw_videos --output data/videos --frames 
 ```
 Use videos you own or are licensed to use. Folder names become initial captions; edit captions in the manifest for better descriptions.
 
+## Validate a dataset before training
+
+Check frame counts, missing folders, unreadable images, duplicate clip entries, and captions:
+
+\x60\x60\x60bash
+python -m tools.validate_dataset --data data/videos --min-frames 8 --report runs/dataset_report.json
+\x60\x60\x60
+
+Validate a prepared manifest instead:
+
+\x60\x60\x60bash
+python -m tools.validate_dataset --data data/videos --manifest data/manifests/train.jsonl --min-frames 8
+\x60\x60\x60
+
+The command exits with status 1 when it finds problems, so it can also be used in automation.
+
 ## Build clip-level manifests
 ```bash
 python -m tools.build_manifest --data data/videos --output data/manifests --val-fraction 0.1 --seed 42
