@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AREWA AI Training Lab</title>
+<style>
+:root{color-scheme:dark;--bg:#08111f;--panel:#101e31;--line:#233650;--text:#edf4ff;--muted:#9eb0c8;--gold:#e5b85c;--blue:#65a9ff}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(140deg,#08111f,#101b2b);color:var(--text);font:15px system-ui, sans-serif}
+main{max-width:1050px;margin:auto;padding:24px 16px 50px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{margin:0;font-size:clamp(26px,5vw,40px)}.sub,.muted{color:var(--muted)}.tag{border:1px solid #38634f;color:#a5e4bb;padding:6px 10px;border-radius:20px;font-size:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:22px 0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:17px}.label{color:var(--muted);font-size:13px}.value{font-size:27px;font-weight:700;margin-top:7px}
+section{margin-top:16px}h2{font-size:18px;margin:0 0 12px}.upload{display:flex;gap:12px;flex-wrap:wrap}.upload label{display:block;flex:1;min-width:220px;background:#14253b;border:1px dashed #49617e;padding:16px;border-radius:12px}
+input{display:block;margin-top:10px;max-width:100%}canvas{width:100%;height:230px;background:#0b1727;border-radius:10px}
+button{background:var(--gold);border:0;border-radius:9px;padding:10px 14px;font-weight:700;color:#172033}
+.note{font-size:13px;line-height:1.6;color:var(--muted)}pre{white-space:pre-wrap;word-break:break-word;background:#0b1727;padding:12px;border-radius:10px}
+</style></head>
+<body><main>
+<div class="top"><div><h1>AREWA AI <span style="color:var(--gold)">Training Lab</span></h1><div class="sub">Local metrics viewer · runs entirely in your browser</div></div><span class="tag">NO API · NO SERVER</span></div>
+<div class="grid">
+<div class="card"><div class="label">Training steps</div><div class="value" id="steps">—</div></div>
+<div class="card"><div class="label">Latest loss</div><div class="value" id="loss">—</div></div>
+<div class="card"><div class="label">Learning rate</div><div class="value" id="lr">—</div></div>
+<div class="card"><div class="label">Dataset clips</div><div class="value" id="clips">—</div></div>
+</div>
+<section class="card"><h2>Training loss</h2><canvas id="chart" width="960" height="260"></canvas><p class="note" id="chartNote">Upload a metrics.csv file to view training progress.</p></section>
+<section class="card"><h2>Load local training files</h2><div class="upload">
+<label>Training metrics CSV<input id="csv" type="file" accept=".csv,text/csv"></label>
+<label>Dataset report JSON (optional)<input id="report" type="file" accept=".json,application/json"></label>
+</div><p class="note">Files are read locally in this browser; they are not uploaded anywhere. Expected CSV columns: step, loss, learning_rate (epoch is optional).</p><button id="reset" type="button">Clear dashboard</button></section>
+<section class="card"><h2>Dataset report</h2><pre id="reportOut">No report loaded.</pre></section>
+<section class="card"><h2>Important</h2><p class="note">This page only displays files you select. It does not start, stop, or control model training, and it does not connect to a GPU. Training must be run separately using the AREWA AI Python scripts. Random initialization is not the same as a trained video generator.</p></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);let rows=[];
+function draw(){const c=$('chart'),ctx=c.getContext('2d'),w=c.width,h=c.height;ctx.clearRect(0,0,w,h);ctx.strokeStyle='#263b55';ctx.lineWidth=1;for(let i=1;i<=4;i++){let y=i*h/5;ctx.beginPath();ctx.moveTo(48,y);ctx.lineTo(w-18,y);ctx.stroke()}if(!rows.length)return;const vals=rows.map(r=>r.loss).filter(Number.isFinite);if(!vals.length)return;let min=Math.min(...vals),max=Math.max(...vals);if(min===max)max=min+1;ctx.strokeStyle='#e5b85c';ctx.lineWidth=3;ctx.beginPath();rows.forEach((r,i)=>{let x=48+(w-70)*(i/Math.max(1,rows.length-1)),y=h-24-(h-48)*((r.loss-min)/(max-min));i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.stroke();$('chartNote').textContent='Showing '+rows.length+' metric points · loss range '+min.toFixed(5)+' to '+max.toFixed(5);}
+$('csv').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;const lines=(await f.text()).trim().split(/\r?\n/);if(lines.length<2){alert('CSV has no data rows.');return}const headers=lines.shift().split(',').map(s=>s.trim().toLowerCase());const idx=k=>headers.indexOf(k);if(idx('loss')<0){alert('CSV must include a loss column.');return}rows=lines.map(line=>{const a=line.split(',');return{step:Number(a[idx('step')>=0?idx('step'):0]),loss:Number(a[idx('loss')]),lr:idx('learning_rate')>=0?Number(a[idx('learning_rate')]):NaN}}).filter(r=>Number.isFinite(r.loss));if(!rows.length){alert('No valid loss values found.');return}const last=rows[rows.length-1];$('steps').textContent=Number.isFinite(last.step)?last.step:rows.length;$('loss').textContent=last.loss.toFixed(6);$('lr').textContent=Number.isFinite(last.lr)?last.lr.toExponential(2):'—';draw()});
+$('report').addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;try{const data=JSON.parse(await f.text());$('reportOut').textContent=JSON.stringify(data,null,2);const n=data.total_clips??data.clip_count??data.valid_clips;$('clips').textContent=n??'—'}catch{alert('Invalid JSON report.')}});
+$('reset').onclick=()=>{rows=[];$('csv').value='';$('report').value='';['steps','loss','lr','clips'].forEach(id=>$(id).textContent='—');$('reportOut').textContent='No report loaded.';$('chartNote').textContent='Upload a metrics.csv file to view training progress.';draw()};draw();
+</script></body></html>
