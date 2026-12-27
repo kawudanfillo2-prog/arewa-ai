@@ -1,0 +1,20 @@
+{
+  "seed": 42,
+  "stage": "foundation",
+  "image_size": 64,
+  "num_frames": 8,
+  "batch_size": 1,
+  "epochs": 2,
+  "learning_rate": 0.0001,
+  "num_diffusion_steps": 100,
+  "base_channels": 32,
+  "text_vocab_size": 257,
+  "text_embed_dim": 128,
+  "text_layers": 2,
+  "text_heads": 4,
+  "max_text_length": 128,
+  "num_workers": 0,
+  "gradient_accumulation_steps": 4,
+  "save_every": 100,
+  "output_dir": "runs/foundation"
+}
