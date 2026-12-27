@@ -97,3 +97,14 @@ See [docs/PRO_TRAINING_CURRICULUM.md](docs/PRO_TRAINING_CURRICULUM.md) for the f
 - [Brand and UI guide](docs/BRAND_AND_UI_GUIDE.md).
 
 The UI is a frontend prototype only. It does not generate videos or connect to a trained checkpoint yet; see the guide for the integration roadmap.
+
+
+### Interface preview gallery
+
+Open the [AREWA AI Studio interface gallery](web/ui-gallery.html) for visual previews of the Dashboard, Text-to-Video workspace, Image-to-Video workspace, and Video Editor. The preview artwork is stored as editable SVG files in `assets/ui/`:
+
+- [Dashboard preview](assets/ui/dashboard-preview.svg)
+- [Text-to-Video preview](assets/ui/text-to-video-preview.svg)
+- [Image-to-Video and Editor preview](assets/ui/media-workspace-preview.svg)
+
+The interactive [Studio prototype](web/studio.html) and the gallery are frontend-only. Video rendering, image animation, persistent projects, and media export still require backend services and a trained model.
