@@ -1,5 +1,6 @@
 """Append-only CSV metrics for AREWA AI training runs."""
 import csv
+import math
 from pathlib import Path
 
 
@@ -22,7 +23,7 @@ class TrainingMetrics:
             "loss": float(loss),
             "learning_rate": float(learning_rate),
         }
-        if not all(map(lambda x: x == x, (values["loss"], values["learning_rate"]))):
+        if not all(math.isfinite(x) for x in (values["loss"], values["learning_rate"])):
             raise ValueError("Metrics must be finite numbers")
         with self.path.open("a", newline="", encoding="utf-8") as handle:
             csv.DictWriter(handle, fieldnames=self.FIELDS).writerow(values)
