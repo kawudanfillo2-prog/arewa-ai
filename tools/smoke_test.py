@@ -1,13 +1,17 @@
 """Run a tiny end-to-end AREWA AI pipeline check on CPU or GPU.
 
-This uses synthetic moving shapes and random model initialization. It is only
-an engineering smoke test, not meaningful video-model training.
+Synthetic moving shapes and random initialization validate the engineering
+pipeline only; they do not constitute meaningful video-model training.
 """
+import csv
 import json
+import math
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
+
+import torch
 
 from tools.make_toy_dataset import make_dataset
 
@@ -51,14 +55,34 @@ def main():
         subprocess.run(command, cwd=repo_root, check=True)
 
         output_dir = Path(config["output_dir"])
-        checkpoint = output_dir / "latest.pt"
-        metrics = output_dir / "metrics.csv"
-        if not checkpoint.is_file():
-            raise RuntimeError("Smoke test failed: latest.pt checkpoint was not created")
-        if not metrics.is_file():
+        checkpoint_path = output_dir / "latest.pt"
+        metrics_path = output_dir / "metrics.csv"
+        if not checkpoint_path.is_file():
+            raise RuntimeError("Smoke test failed: latest.pt was not created")
+        if not metrics_path.is_file():
             raise RuntimeError("Smoke test failed: metrics.csv was not created")
-        print("PASS: two optimizer steps completed; checkpoint and metrics were saved.")
-        print("Note: synthetic data validates plumbing only, not realistic video quality.")
+
+        checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
+        if int(checkpoint.get("step", -1)) != 2:
+            raise RuntimeError("Smoke test failed: checkpoint does not record two steps")
+        if not checkpoint.get("model"):
+            raise RuntimeError("Smoke test failed: checkpoint has no model weights")
+        if not all(torch.isfinite(value).all() for value in checkpoint["model"].values()
+                   if torch.is_floating_point(value)):
+            raise RuntimeError("Smoke test failed: checkpoint contains non-finite weights")
+
+        with metrics_path.open(newline="", encoding="utf-8") as handle:
+            rows = list(csv.DictReader(handle))
+        if len(rows) != 2:
+            raise RuntimeError(f"Smoke test failed: expected 2 metric rows, found {len(rows)}")
+        for row in rows:
+            if not math.isfinite(float(row["loss"])):
+                raise RuntimeError("Smoke test failed: loss is not finite")
+
+        print("PASS: two optimizer steps completed.")
+        print("PASS: checkpoint contains finite model weights and step=2.")
+        print("PASS: metrics.csv contains two finite loss records.")
+        print("Note: synthetic data validates pipeline plumbing, not realistic video quality.")
 
 
 if __name__ == "__main__":
