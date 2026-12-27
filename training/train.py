@@ -1,4 +1,4 @@
-"""Train AREWA AI from random initialization; supports caption JSONL manifests."""
+"""Train AREWA AI from random initialization, with resumable checkpoints."""
 import argparse
 import json
 import random
@@ -10,6 +10,7 @@ from torch.utils.data import DataLoader
 
 from arewa_core.diffusion import DiffusionSchedule, diffusion_loss
 from arewa_core.model import ArewaVideoDenoiser, encode_prompt
+from training.checkpointing import load_checkpoint, save_checkpoint
 from training.dataset import FrameFolderDataset
 
 
@@ -17,14 +18,16 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", default="configs/base.json")
     parser.add_argument("--data", default="data/videos")
-    parser.add_argument("--manifest", default=None, help="Optional train.jsonl from tools.build_manifest")
+    parser.add_argument("--manifest", default=None)
+    parser.add_argument("--resume", default=None, help="Resume from a saved checkpoint")
+    parser.add_argument("--max-steps", type=int, default=None, help="Optional step limit for smoke tests")
     args = parser.parse_args()
     config = json.loads(Path(args.config).read_text(encoding="utf-8"))
     random.seed(config["seed"])
     np.random.seed(config["seed"])
     torch.manual_seed(config["seed"])
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    print(f"AREWA AI training device: {device} (random initialization; no pretrained weights)")
+    print(f"AREWA AI training device: {device} (random initialization unless --resume is used)")
     dataset = FrameFolderDataset(args.data, config["num_frames"], config["image_size"], args.manifest)
     loader = DataLoader(dataset, batch_size=config["batch_size"], shuffle=True,
                         num_workers=config.get("num_workers", 0))
@@ -38,24 +41,35 @@ def main():
     output_dir = Path(config["output_dir"])
     output_dir.mkdir(parents=True, exist_ok=True)
     step = 0
+    if args.resume:
+        step = load_checkpoint(args.resume, model, optimizer, device)
+        print(f"Resumed checkpoint at step {step}")
+    accumulation = max(1, int(config.get("gradient_accumulation_steps", 1)))
+    optimizer.zero_grad(set_to_none=True)
     for epoch in range(config["epochs"]):
         model.train()
-        for videos, prompts in loader:
+        for batch_index, (videos, prompts) in enumerate(loader):
             videos = videos.to(device)
             tokens = encode_prompt(prompts, config["max_text_length"],
                                    config["text_vocab_size"], device=device)
             loss = diffusion_loss(model, videos, tokens, schedule)
-            optimizer.zero_grad(set_to_none=True)
-            loss.backward()
-            torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
-            optimizer.step()
-            step += 1
-            print(f"epoch={epoch + 1} step={step} loss={loss.item():.6f}")
-            if step % config.get("save_every", 100) == 0:
-                torch.save({"model": model.state_dict(), "optimizer": optimizer.state_dict(),
-                            "step": step, "config": config}, output_dir / f"checkpoint_{step}.pt")
-        torch.save({"model": model.state_dict(), "step": step, "config": config},
-                   output_dir / "latest.pt")
+            (loss / accumulation).backward()
+            should_step = ((batch_index + 1) % accumulation == 0 or
+                           batch_index + 1 == len(loader))
+            if should_step:
+                torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+                optimizer.step()
+                optimizer.zero_grad(set_to_none=True)
+                step += 1
+                print(f"epoch={epoch + 1} step={step} loss={loss.item():.6f}")
+                if step % config.get("save_every", 100) == 0:
+                    save_checkpoint(output_dir / f"checkpoint_{step}.pt",
+                                    model, optimizer, step, config)
+                if args.max_steps is not None and step >= args.max_steps:
+                    save_checkpoint(output_dir / "latest.pt", model, optimizer, step, config)
+                    print(f"Stopped at requested max_steps={args.max_steps}")
+                    return
+        save_checkpoint(output_dir / "latest.pt", model, optimizer, step, config)
     print(f"Training finished. Checkpoints saved in {output_dir}")
 
 
