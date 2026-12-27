@@ -10,6 +10,7 @@ No pretrained model, pretrained tokenizer, pretrained embeddings, or pretrained 
 - Byte-level trainable Transformer text encoder.
 - DDPM training and reverse sampling.
 - Video frame extraction, caption manifests, and clip-level train/validation split.
+- Resumable training checkpoints and gradient accumulation.
 - Training, evaluation, inference and CPU CI workflow.
 
 ## Important limitations
@@ -36,6 +37,17 @@ The split is made by source-video folder, not individual frames, to reduce train
 ```bash
 python -m training.train --data data/videos --manifest data/manifests/train.jsonl
 ```
+
+For a small smoke run, limit the number of optimizer steps:
+```bash
+python -m training.train --data data/videos --manifest data/manifests/train.jsonl --max-steps 2
+```
+
+Resume from a saved checkpoint:
+```bash
+python -m training.train --data data/videos --manifest data/manifests/train.jsonl --resume runs/arewa_ai/latest.pt
+```
+Set `gradient_accumulation_steps` in `configs/base.json` to accumulate gradients across batches when memory is limited.
 
 ## Evaluate on held-out clips
 ```bash
