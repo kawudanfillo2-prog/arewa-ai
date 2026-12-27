@@ -6,17 +6,19 @@ from arewa_core.model import ArewaVideoDenoiser, TemporalAttention3D, encode_pro
 
 
 def test_denoiser_output_shape():
-    model = ArewaVideoDenoiser(base_channels=16, text_vocab_size=256, text_embed_dim=32)
+    model = ArewaVideoDenoiser(base_channels=16, text_vocab_size=257, text_embed_dim=32,
+                               max_text_length=16, text_layers=1, text_heads=4)
     video = torch.randn(2, 3, 4, 16, 16)
-    tokens = encode_prompt(["test clip", "another clip"], max_length=12)
+    tokens = encode_prompt(["test clip", "another clip"], max_length=16)
     steps = torch.tensor([1, 3])
     assert model(video, steps, tokens).shape == video.shape
 
 
 def test_diffusion_loss_is_finite():
-    model = ArewaVideoDenoiser(base_channels=16, text_vocab_size=256, text_embed_dim=32)
+    model = ArewaVideoDenoiser(base_channels=16, text_vocab_size=257, text_embed_dim=32,
+                               max_text_length=16, text_layers=1, text_heads=4)
     video = torch.randn(2, 3, 4, 16, 16)
-    tokens = encode_prompt(["test", "video"], max_length=12)
+    tokens = encode_prompt(["test", "video"], max_length=16)
     schedule = DiffusionSchedule(steps=10)
     loss = diffusion_loss(model, video, tokens, schedule)
     assert torch.isfinite(loss)
