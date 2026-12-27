@@ -1,18 +1,52 @@
-"""Small 3D-convolutional video denoiser with temporal self-attention.
-
-All parameters are initialized randomly. No pretrained weights are loaded.
-"""
+"""From-scratch video denoiser with a trainable byte-level Transformer text encoder."""
 import torch
 from torch import nn
 
 
 def encode_prompt(texts, max_length=64, vocab_size=256, device=None):
-    """Encode UTF-8 bytes as token IDs; a deliberately simple baseline."""
+    """Encode UTF-8 bytes as IDs; 0 is padding and bytes map to IDs 1..256.
+
+    vocab_size must therefore be at least 257. This deterministic tokenizer has
+    no learned/pretrained vocabulary; its Transformer encoder is trained jointly.
+    """
+    if vocab_size < 257:
+        raise ValueError("vocab_size must be at least 257 (padding + 256 byte values)")
     rows = []
     for text in texts:
-        values = list(str(text).encode("utf-8")[:max_length])
+        values = [byte + 1 for byte in str(text).encode("utf-8")[:max_length]]
         rows.append(values + [0] * (max_length - len(values)))
-    return torch.tensor(rows, dtype=torch.long, device=device).clamp_(0, vocab_size - 1)
+    return torch.tensor(rows, dtype=torch.long, device=device)
+
+
+class ByteTextEncoder(nn.Module):
+    """Small randomly initialized Transformer encoder over UTF-8 byte tokens."""
+    def __init__(self, vocab_size=257, embed_dim=128, max_length=128,
+                 layers=2, heads=4, dropout=0.1):
+        super().__init__()
+        if embed_dim % heads:
+            raise ValueError("embed_dim must be divisible by heads")
+        self.max_length = max_length
+        self.token_embedding = nn.Embedding(vocab_size, embed_dim, padding_idx=0)
+        self.position_embedding = nn.Parameter(torch.empty(1, max_length, embed_dim))
+        nn.init.normal_(self.position_embedding, mean=0.0, std=0.02)
+        layer = nn.TransformerEncoderLayer(
+            d_model=embed_dim, nhead=heads, dim_feedforward=embed_dim * 4,
+            dropout=dropout, activation="gelu", batch_first=True, norm_first=True
+        )
+        self.transformer = nn.TransformerEncoder(layer, num_layers=layers)
+        self.norm = nn.LayerNorm(embed_dim)
+
+    def forward(self, token_ids):
+        if token_ids.ndim != 2:
+            raise ValueError("token_ids must have shape [batch, sequence]")
+        if token_ids.shape[1] > self.max_length:
+            raise ValueError(f"prompt length exceeds configured maximum {self.max_length}")
+        padding_mask = token_ids.eq(0)
+        x = self.token_embedding(token_ids) + self.position_embedding[:, :token_ids.shape[1]]
+        x = self.transformer(x, src_key_padding_mask=padding_mask)
+        x = self.norm(x)
+        valid = (~padding_mask).unsqueeze(-1)
+        return (x * valid).sum(dim=1) / valid.sum(dim=1).clamp_min(1)
 
 
 class ResidualBlock3D(nn.Module):
@@ -35,11 +69,7 @@ class ResidualBlock3D(nn.Module):
 
 
 class TemporalAttention3D(nn.Module):
-    """Attend across frames independently at each spatial location.
-
-    Input/output layout is [B, C, T, H, W]. This adds explicit temporal
-    relationships on top of the local temporal receptive field of Conv3d.
-    """
+    """Attend across frames independently at each spatial location."""
     def __init__(self, channels, heads=4):
         super().__init__()
         if channels % heads:
@@ -49,7 +79,6 @@ class TemporalAttention3D(nn.Module):
 
     def forward(self, x):
         batch, channels, frames, height, width = x.shape
-        # [B,C,T,H,W] -> [B*H*W,T,C]
         sequence = x.permute(0, 3, 4, 2, 1).reshape(batch * height * width, frames, channels)
         normalized = self.norm(sequence)
         attended, _ = self.attention(normalized, normalized, normalized, need_weights=False)
@@ -59,12 +88,14 @@ class TemporalAttention3D(nn.Module):
 
 class ArewaVideoDenoiser(nn.Module):
     """Predict noise in [B, 3, T, H, W] video tensors."""
-    def __init__(self, base_channels=32, text_vocab_size=256, text_embed_dim=128,
-                 temporal_heads=4):
+    def __init__(self, base_channels=32, text_vocab_size=257, text_embed_dim=128,
+                 temporal_heads=4, max_text_length=128, text_layers=2, text_heads=4):
         super().__init__()
         if base_channels % 8 != 0:
             raise ValueError("base_channels must be divisible by 8 for GroupNorm")
-        self.text_embedding = nn.Embedding(text_vocab_size, text_embed_dim, padding_idx=0)
+        self.text_encoder = ByteTextEncoder(
+            text_vocab_size, text_embed_dim, max_text_length, text_layers, text_heads
+        )
         self.time_embedding = nn.Sequential(
             nn.Linear(1, text_embed_dim), nn.SiLU(), nn.Linear(text_embed_dim, text_embed_dim)
         )
@@ -81,9 +112,7 @@ class ArewaVideoDenoiser(nn.Module):
     def forward(self, noisy_video, timesteps, prompt_tokens):
         if noisy_video.ndim != 5 or noisy_video.shape[1] != 3:
             raise ValueError("noisy_video must have shape [B, 3, T, H, W]")
-        text = self.text_embedding(prompt_tokens)
-        mask = (prompt_tokens != 0).unsqueeze(-1)
-        text = (text * mask).sum(dim=1) / mask.sum(dim=1).clamp_min(1)
+        text = self.text_encoder(prompt_tokens)
         time = self.time_embedding(timesteps.float().view(-1, 1))
         condition = self.condition_projection(torch.cat([text, time], dim=1))
         x = self.input(noisy_video)
