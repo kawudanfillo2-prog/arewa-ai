@@ -16,8 +16,9 @@ def encode_prompt(texts, max_length=64, vocab_size=257, device=None):
     rows = []
     for text in texts:
         values = [byte + 1 for byte in str(text).encode("utf-8")[:max_length]]
-        if not values:
-            raise ValueError("prompts must not be empty; an all-padding prompt is invalid")
+        # Empty prompts are represented by an all-padding row. The encoder
+        # handles these rows explicitly so attention never receives an
+        # all-masked sequence.
         rows.append(values + [0] * (max_length - len(values)))
     return torch.tensor(rows, dtype=torch.long, device=device)
 
@@ -46,8 +47,15 @@ class ByteTextEncoder(nn.Module):
         if token_ids.shape[1] > self.max_length:
             raise ValueError(f"prompt length exceeds configured maximum {self.max_length}")
         padding_mask = token_ids.eq(0)
+        # Transformer attention can produce NaNs when every token in a row is
+        # masked. Temporarily expose position 0 for empty rows, then exclude it
+        # from pooling so the resulting prompt embedding is exactly zero.
+        attention_mask = padding_mask.clone()
+        empty_rows = padding_mask.all(dim=1)
+        if empty_rows.any():
+            attention_mask[empty_rows, 0] = False
         x = self.token_embedding(token_ids) + self.position_embedding[:, :token_ids.shape[1]]
-        x = self.transformer(x, src_key_padding_mask=padding_mask)
+        x = self.transformer(x, src_key_padding_mask=attention_mask)
         x = self.norm(x)
         valid = (~padding_mask).unsqueeze(-1)
         return (x * valid).sum(dim=1) / valid.sum(dim=1).clamp_min(1)
