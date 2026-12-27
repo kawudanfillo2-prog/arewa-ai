@@ -108,3 +108,8 @@ Open the [AREWA AI Studio interface gallery](web/ui-gallery.html) for visual pre
 - [Image-to-Video and Editor preview](assets/ui/media-workspace-preview.svg)
 
 The interactive [Studio prototype](web/studio.html) and the gallery are frontend-only. Video rendering, image animation, persistent projects, and media export still require backend services and a trained model.
+
+
+## Task 1 of 6 — Foundation training
+
+See [Foundation Training guide](docs/FOUNDATION_TRAINING.md) and the conservative [foundation pilot config](configs/foundation_pilot.json). Before starting a real run, execute `python -m tools.foundation_preflight`; it checks train/validation manifests, captions, clip frames, config constraints, and CUDA availability. It intentionally blocks full training when no CUDA GPU or valid real dataset is available.
