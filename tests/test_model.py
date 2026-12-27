@@ -37,3 +37,13 @@ def test_temporal_attention_preserves_shape_and_gradients():
 def test_temporal_attention_rejects_incompatible_heads():
     with pytest.raises(ValueError):
         TemporalAttention3D(channels=16, heads=3)
+
+
+def test_encode_prompt_rejects_empty_prompt():
+    with pytest.raises(ValueError, match="must not be empty"):
+        encode_prompt([""], max_length=8)
+
+
+def test_encode_prompt_rejects_invalid_max_length():
+    with pytest.raises(ValueError, match="positive integer"):
+        encode_prompt(["hello"], max_length=0)
