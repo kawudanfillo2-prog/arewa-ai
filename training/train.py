@@ -1,4 +1,4 @@
-"""Train the AREWA AI prototype from random initialization."""
+"""Train AREWA AI from random initialization; supports caption JSONL manifests."""
 import argparse
 import json
 import random
@@ -17,6 +17,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", default="configs/base.json")
     parser.add_argument("--data", default="data/videos")
+    parser.add_argument("--manifest", default=None, help="Optional train.jsonl from tools.build_manifest")
     args = parser.parse_args()
     config = json.loads(Path(args.config).read_text(encoding="utf-8"))
     random.seed(config["seed"])
@@ -24,16 +25,13 @@ def main():
     torch.manual_seed(config["seed"])
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     print(f"AREWA AI training device: {device} (random initialization; no pretrained weights)")
-    dataset = FrameFolderDataset(args.data, config["num_frames"], config["image_size"])
+    dataset = FrameFolderDataset(args.data, config["num_frames"], config["image_size"], args.manifest)
     loader = DataLoader(dataset, batch_size=config["batch_size"], shuffle=True,
                         num_workers=config.get("num_workers", 0))
     model = ArewaVideoDenoiser(
-        base_channels=config["base_channels"],
-        text_vocab_size=config["text_vocab_size"],
-        text_embed_dim=config["text_embed_dim"],
-        max_text_length=config["max_text_length"],
-        text_layers=config.get("text_layers", 2),
-        text_heads=config.get("text_heads", 4),
+        base_channels=config["base_channels"], text_vocab_size=config["text_vocab_size"],
+        text_embed_dim=config["text_embed_dim"], max_text_length=config["max_text_length"],
+        text_layers=config.get("text_layers", 2), text_heads=config.get("text_heads", 4),
     ).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=config["learning_rate"])
     schedule = DiffusionSchedule(config["num_diffusion_steps"], device=device)
