@@ -1,7 +1,8 @@
+import pytest
 import torch
 
 from arewa_core.diffusion import DiffusionSchedule, diffusion_loss
-from arewa_core.model import ArewaVideoDenoiser, encode_prompt
+from arewa_core.model import ArewaVideoDenoiser, TemporalAttention3D, encode_prompt
 
 
 def test_denoiser_output_shape():
@@ -19,3 +20,18 @@ def test_diffusion_loss_is_finite():
     schedule = DiffusionSchedule(steps=10)
     loss = diffusion_loss(model, video, tokens, schedule)
     assert torch.isfinite(loss)
+
+
+def test_temporal_attention_preserves_shape_and_gradients():
+    module = TemporalAttention3D(channels=16, heads=4)
+    video = torch.randn(2, 16, 3, 5, 5, requires_grad=True)
+    result = module(video)
+    assert result.shape == video.shape
+    result.mean().backward()
+    assert video.grad is not None
+    assert torch.isfinite(video.grad).all()
+
+
+def test_temporal_attention_rejects_incompatible_heads():
+    with pytest.raises(ValueError):
+        TemporalAttention3D(channels=16, heads=3)
