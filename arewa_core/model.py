@@ -11,9 +11,13 @@ def encode_prompt(texts, max_length=64, vocab_size=257, device=None):
     """
     if vocab_size < 257:
         raise ValueError("vocab_size must be at least 257 (padding + 256 byte values)")
+    if not isinstance(max_length, int) or max_length < 1:
+        raise ValueError("max_length must be a positive integer")
     rows = []
     for text in texts:
         values = [byte + 1 for byte in str(text).encode("utf-8")[:max_length]]
+        if not values:
+            raise ValueError("prompts must not be empty; an all-padding prompt is invalid")
         rows.append(values + [0] * (max_length - len(values)))
     return torch.tensor(rows, dtype=torch.long, device=device)
 
