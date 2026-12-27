@@ -11,12 +11,11 @@ From the repository root:
 ```bash
 python -m pip install -r requirements.txt
 python tools/make_toy_dataset.py --output data/toy_videos --clips 4 --frames 8 --size 64
-python tools/validate_dataset.py --data data/toy_videos --manifest data/manifests/train.jsonl --num-frames 8
+python tools/validate_dataset.py --data data/toy_videos --manifest data/manifests/train.jsonl --min-frames 8
 python training/train.py --config configs/base.json --data data/toy_videos --manifest data/manifests/train.jsonl --max-steps 2
 ```
 
-If the validator's command-line options differ in your checkout, run
-`python tools/validate_dataset.py --help` and use the displayed options. The
+The
 training command uses the repository's base configuration and writes a
 checkpoint under `runs/arewa_ai/latest.pt`.
 
