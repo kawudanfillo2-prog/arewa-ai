@@ -11,6 +11,7 @@ from torch.utils.data import DataLoader
 from arewa_core.diffusion import DiffusionSchedule, diffusion_loss
 from arewa_core.model import ArewaVideoDenoiser, encode_prompt
 from training.checkpointing import load_checkpoint, save_checkpoint
+from training.metrics import TrainingMetrics
 from training.dataset import FrameFolderDataset
 
 
@@ -45,6 +46,7 @@ def main():
         step = load_checkpoint(args.resume, model, optimizer, device)
         print(f"Resumed checkpoint at step {step}")
     accumulation = max(1, int(config.get("gradient_accumulation_steps", 1)))
+    metrics = TrainingMetrics(output_dir / "metrics.csv")
     optimizer.zero_grad(set_to_none=True)
     for epoch in range(config["epochs"]):
         model.train()
@@ -63,7 +65,10 @@ def main():
                 optimizer.step()
                 optimizer.zero_grad(set_to_none=True)
                 step += 1
-                print(f"epoch={epoch + 1} step={step} loss={loss.item():.6f}")
+                current_loss = float(loss.detach().cpu().item())
+                current_lr = float(optimizer.param_groups[0]["lr"])
+                metrics.log(epoch=epoch + 1, step=step, loss=current_loss, learning_rate=current_lr)
+                print(f"epoch={epoch + 1} step={step} loss={current_loss:.6f}")
                 if step % config.get("save_every", 100) == 0:
                     save_checkpoint(output_dir / f"checkpoint_{step}.pt",
                                     model, optimizer, step, config)
