@@ -1,0 +1,16 @@
+{
+  "seed": 42,
+  "image_size": 64,
+  "num_frames": 8,
+  "batch_size": 2,
+  "epochs": 1,
+  "learning_rate": 0.0002,
+  "num_diffusion_steps": 100,
+  "base_channels": 32,
+  "text_vocab_size": 256,
+  "text_embed_dim": 128,
+  "max_text_length": 64,
+  "num_workers": 0,
+  "save_every": 100,
+  "output_dir": "runs/arewa_ai"
+}
