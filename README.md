@@ -1,73 +1,58 @@
 # AREWA AI
 
-**An independent AI video-generation research project built from scratch.**
+AREWA AI is an experimental, from-scratch text-conditioned video diffusion research prototype. It is designed as a learning foundation, not as a finished commercial video generator.
 
-AREWA AI is the current project name. The initial milestone is a small, educational video-diffusion research prototype with randomly initialized weights. It does not download or load pretrained models or pretrained checkpoints.
+## Current capabilities
+- A small 3D-convolutional denoiser initialized from random weights.
+- UTF-8 byte-based prompt conditioning (a simple baseline, not a full language tokenizer).
+- DDPM noise scheduling, training loss, and reverse sampling.
+- Frame-folder dataset loader and a basic training loop.
+- GIF export from a trained checkpoint.
 
-## Current milestone
+## Important limitations
+- No pretrained model or pretrained weights are loaded.
+- A newly initialized model produces noise-like output until it has been trained on a suitable dataset.
+- The model is intentionally tiny and is not expected to produce high-quality or semantically reliable videos.
+- Training a capable video model requires a large, licensed dataset and substantial GPU compute. An Android phone alone is not suitable for that scale of training.
 
-- A compact 3D convolutional denoiser for short video clips.
-- Simple prompt conditioning using a small trainable text embedding.
-- A DDPM-style noise-prediction training objective.
-- A frame-folder dataset loader and a minimal training script.
-- Unit tests for model tensor shapes and diffusion utilities.
-
-This is an early research foundation, **not yet a text-to-video product**. It will not generate convincing videos until it has been trained on a suitable video dataset with substantial compute.
-
-## Requirements
-
-- Python 3.10+
-- PyTorch
-- Pillow
-- NumPy
-
-Install:
-
-```bash
-python -m pip install -r requirements.txt
-```
-
-## Prepare training data
-
-Create one folder per clip. Each clip folder contains ordered image frames:
+## Dataset layout
+Put each clip in its own folder. Each folder should contain at least the configured number of ordered JPG, JPEG, PNG, or WEBP frames.
 
 ```text
 data/videos/
-  clip_0001/
+  clip_a/
     0001.jpg
     0002.jpg
     ...
-  clip_0002/
+  clip_b/
     0001.jpg
     0002.jpg
     ...
 ```
 
-For this prototype, each clip should contain at least the configured number of frames. Use video data that you have permission to use.
+The folder name becomes the training prompt, with underscores and hyphens converted to spaces.
 
-## Train
+## Setup and train
+Install dependencies in a Python environment with PyTorch:
 
 ```bash
-python -m training.train --config configs/base.json --data data/videos
+pip install -r requirements.txt
+python -m training.train --data data/videos
 ```
 
-Training starts from random initialization. Checkpoints are written to `runs/arewa_ai/`.
+Training starts from random initialization and writes checkpoints to `runs/arewa_ai/`.
 
-## Important limitations
+## Generate a GIF
+After training has produced `runs/arewa_ai/latest.pt`:
 
-- This prototype is intentionally tiny and is for validating the training pipeline.
-- Training a useful video model from random initialization requires a large, legally usable dataset, powerful GPUs, storage, and extensive experimentation.
-- An Android phone can be used to manage the repository and edit code, but it is not suitable for training a capable video-generation model.
-- No pretrained weights are included or fetched by this project.
+```bash
+python -m inference.generate --prompt "a person walking in a green field"
+```
 
-## Project principles
+The generated GIF is saved to `generated/arewa_ai.gif` by default. Generation from an untrained checkpoint will not produce meaningful video.
 
-1. Keep the project name **AREWA AI**.
-2. Build and document the model components ourselves.
-3. Do not silently load pretrained weights.
-4. Track experiments and evaluate results honestly.
-5. Protect API keys, credentials, and private data; never commit secrets.
-
-## License
-
-No license has been selected yet. Until one is added, the default copyright rules apply.
+## Next engineering milestones
+1. Run automated tests and validate sampling on a small synthetic batch.
+2. Improve temporal consistency and prompt representation.
+3. Add reproducible data preparation and evaluation.
+4. Benchmark on available compute before increasing model size.
