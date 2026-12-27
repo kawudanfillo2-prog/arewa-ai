@@ -1,54 +1,54 @@
 # AREWA AI
 
-AREWA AI is an experimental, from-scratch text-conditioned video diffusion research prototype.
+An experimental text-conditioned video diffusion research prototype built from random initialization.
 
-## Current capabilities
-- Randomly initialized 3D-convolutional video denoiser.
-- Temporal self-attention across video frames.
-- Trainable byte-level Transformer text encoder, initialized randomly.
-- DDPM noise schedule, training loss, reverse sampling and GIF export.
-- Video-to-frame dataset preparation, frame-folder loading, training and evaluation scripts.
+## From-scratch policy
+No pretrained model, pretrained tokenizer, pretrained embeddings, or pretrained weights are used. UTF-8 bytes are mapped deterministically to IDs and a trainable Transformer learns representations from random initialization.
 
-## From-scratch guarantee
-No pretrained model, pretrained tokenizer, pretrained embedding, or pretrained weights are downloaded or loaded. UTF-8 bytes are mapped deterministically to token IDs; the Transformer that learns their representations is initialized randomly and trained jointly with the video denoiser.
+## Current prototype
+- 3D convolutional video denoiser and temporal attention.
+- Byte-level trainable Transformer text encoder.
+- DDPM training and reverse sampling.
+- Video frame extraction, caption manifests, and clip-level train/validation split.
+- Training, evaluation, inference and CPU CI workflow.
 
 ## Important limitations
-This is a small research prototype, not a finished video generator. An untrained model produces noise-like output. A capable text-to-video model requires a large licensed video-caption dataset, substantial GPU compute, long training runs, and careful evaluation. Android-only CPU testing can validate code on tiny examples but cannot realistically train a high-quality video model.
+This is research code, not a production-quality video generator. An untrained model produces noise. Useful text-to-video quality requires a large, legally usable captioned-video dataset and substantial GPU compute. An Android phone without a GPU is suitable for repository work and tiny code checks, not large-scale training.
 
 ## Install
 ```bash
 pip install -r requirements.txt
 ```
 
-## Prepare training data
+## Prepare frames from videos
 ```bash
-python -m tools.prepare_videos --input raw_videos --output data/train --frames 8 --size 64
+python -m tools.prepare_videos --input raw_videos --output data/videos --frames 8 --size 64
 ```
-Use distinct source videos for validation and place their extracted frame folders under `data/val`.
+Use videos you own or are licensed to use. Folder names become initial captions; edit captions in the manifest for better descriptions.
+
+## Build clip-level manifests
+```bash
+python -m tools.build_manifest --data data/videos --output data/manifests --val-fraction 0.1 --seed 42
+```
+The split is made by source-video folder, not individual frames, to reduce train/validation leakage.
 
 ## Train from random initialization
 ```bash
-python -m training.train --data data/train
+python -m training.train --data data/videos --manifest data/manifests/train.jsonl
 ```
 
-## Evaluate
+## Evaluate on held-out clips
 ```bash
-python -m training.evaluate --data data/val --checkpoint runs/arewa_ai/latest.pt
+python -m training.evaluate --data data/videos --manifest data/manifests/val.jsonl --checkpoint runs/arewa_ai/latest.pt
 ```
 
-## Generate a GIF
+## Generate
 ```bash
 python -m inference.generate --prompt "a person walking in a green field"
 ```
-Generation requires a trained checkpoint. An untrained checkpoint will not produce meaningful video.
+Generation requires a trained checkpoint. An untrained checkpoint will not create meaningful video.
 
 ## Tests
 ```bash
-python -m pytest
+python -m pytest -q
 ```
-
-## Next milestones
-1. Validate the complete pipeline on synthetic clips and CPU.
-2. Add caption/video manifests and robust data splitting.
-3. Add text-video alignment and temporal quality metrics.
-4. Profile memory and throughput before scaling up.
