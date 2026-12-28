@@ -7,7 +7,7 @@ from tools.build_finevideo_training_manifest import build_training_rows
 
 
 def _write_csv(path: Path, row: dict):
-    fields = ["path", "caption", "media_status", "source_url", "license",
+    fields = ["path", "resolved_path", "caption", "media_status", "source_url", "license",
               "license_url", "creator", "attribution", "source_id"]
     with path.open("w", encoding="utf-8", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=fields)
@@ -17,7 +17,7 @@ def _write_csv(path: Path, row: dict):
 
 def _valid_row(video: Path):
     return {
-        "path": str(video), "caption": "A person walking in a park.",
+        "path": "relative/source/abc123.mp4", "resolved_path": str(video), "caption": "A person walking in a park.",
         "media_status": "ok", "source_url": "https://example.org/video",
         "license": "CC BY 4.0", "license_url": "https://creativecommons.org/licenses/by/4.0/",
         "creator": "Example creator", "attribution": "Video by Example creator",
