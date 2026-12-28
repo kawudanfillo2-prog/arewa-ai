@@ -36,7 +36,8 @@ def build_training_rows(audited_csv: Path, frames_root: Path) -> list[dict[str, 
                 raise ValueError(f"line {line}: media_status must be 'ok'")
             if not (item.get("caption") or "").strip():
                 raise ValueError(f"line {line}: caption is empty")
-            video_path = Path(item["path"])
+            video_value = (item.get("resolved_path") or item.get("path") or "").strip()
+            video_path = Path(video_value)
             if not video_path.is_file():
                 raise ValueError(f"line {line}: video file does not exist: {video_path}")
             folder = frames_root / safe_name(item["source_id"])
